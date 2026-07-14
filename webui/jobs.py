@@ -15,6 +15,7 @@ from scraper import config
 
 COMMANDS = {
     "probe": ["probe"],
+    "diag": ["diag"],
     "sync": ["sync"],
     "sync_full": ["sync", "--full"],
     "parse": ["parse"],

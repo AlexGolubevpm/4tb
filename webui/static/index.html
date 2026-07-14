@@ -68,6 +68,13 @@ button.ghost { background: transparent; }
 
 .jobline { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
 .jobline[hidden] { display: none; }
+.progress { display: inline-flex; align-items: center; gap: 8px; }
+.progress[hidden] { display: none; }
+.progress .bar { width: 160px; height: 6px; border-radius: 999px; background: var(--surface-2);
+  overflow: hidden; display: inline-block; }
+.progress .bar i { display: block; height: 100%; background: var(--accent); width: 0;
+  transition: width .5s; border-radius: 999px; }
+.progress .num { color: var(--text-secondary); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .jobline .name { font-weight: 650; }
 .jobline .time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
@@ -153,6 +160,10 @@ a { color: var(--accent); }
     <div class="jobline" id="jobline" hidden>
       <span class="name" id="jobName"></span>
       <span class="time" id="jobTime"></span>
+      <span class="progress" id="jobProgress" hidden>
+        <span class="bar"><i id="barFill"></i></span>
+        <span class="num" id="barText"></span>
+      </span>
       <button class="danger" id="stopBtn">⏹ Остановить</button>
     </div>
     <pre class="log" id="log"></pre>
@@ -204,6 +215,7 @@ const api = async (path, opts) => {
 /* ---------- задачи ---------- */
 const JOBS = [
   {cmd:'probe',      label:'Разведка',          hint:'проверить доступность API и sitemap'},
+  {cmd:'diag',       label:'Диагностика',       hint:'коды ответов сайта по ключевым URL'},
   {cmd:'sync_full',  label:'Полный сбор',       hint:'скачать все посты через API', primary:true, confirm:'Полный сбор всех постов может занять 10–60 минут. Запустить?'},
   {cmd:'update',     label:'Обновить',          hint:'докачать только новое + разбор'},
   {cmd:'parse',      label:'Разбор в базу',     hint:'пересобрать movies/entities из кэша'},
@@ -211,7 +223,7 @@ const JOBS = [
   {cmd:'fetch',      label:'Скачать HTML',      hint:'fallback: выкачать очередь страниц'},
 ];
 const JOB_LABELS = Object.fromEntries(JOBS.map(j => [j.cmd, j.label]));
-JOB_LABELS.sync = 'Sync'; JOB_LABELS.update_full = 'Полное обновление';
+JOB_LABELS.sync = 'Sync'; JOB_LABELS.update_full = 'Полное обновление'; JOB_LABELS.diag = 'Диагностика';
 const ST = {running:['⟳','running','выполняется'], done:['✓','done','готово'],
             error:['✕','error','ошибка'], killed:['⚠','killed','остановлено'],
             aborted:['⚠','aborted','прервано']};
@@ -257,7 +269,8 @@ async function pollLog() {
 /* ---------- обзор ---------- */
 const TILES = [
   ['dvds','DVD'], ['posts','Постов на сайте'], ['actress','Актрис'], ['studio','Студий'],
-  ['label','Лейблов'], ['tag','Тегов'], ['queue_pending','В очереди'], ['parse_errors','Ошибок'],
+  ['label','Лейблов'], ['tag','Тегов'], ['queue_pending','В очереди'],
+  ['raw_pages','HTML скачано'], ['parse_errors','Ошибок'],
 ];
 let elapsedTimer = null;
 async function refresh() {
@@ -284,6 +297,15 @@ async function refresh() {
       $('jobTime').textContent = `${(s/60)|0} мин ${s%60} c`;
     };
     tick(); elapsedTimer = setInterval(tick, 1000);
+    // прогресс выкачки HTML: сколько из очереди уже скачано
+    if (d.job.command === 'fetch' && (q.pending + q.done) > 0) {
+      const total = q.pending + q.done, pct = Math.round(q.done * 100 / total);
+      $('jobProgress').hidden = false;
+      $('barFill').style.width = pct + '%';
+      $('barText').textContent = `${q.done.toLocaleString('ru')} / ${total.toLocaleString('ru')} (${pct}%)`;
+    } else {
+      $('jobProgress').hidden = true;
+    }
     watchJob(d.job.id);
   } else {
     pill.className = 'pill';

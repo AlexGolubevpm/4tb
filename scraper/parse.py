@@ -1,9 +1,12 @@
-"""Разбор сырых данных (wp_posts JSON) в нормализованные таблицы."""
+"""Разбор сырых данных (wp_posts JSON и HTML-страниц) в нормализованные таблицы."""
 
+import gzip
 import json
 import re
 
-from . import normalize
+from selectolax.parser import HTMLParser
+
+from . import config, normalize
 
 # Классификация таксономий по их rest_base/slug. Дополняется после разведки:
 # `python -m scraper stats` покажет фактические имена таксономий сайта.
@@ -25,6 +28,124 @@ def classify_taxonomy(rest_base: str) -> str:
         if any(h in base for h in hints):
             return kind
     return "tag"
+
+
+# ---------- HTML-путь: эвристический разбор страницы фильма ----------
+# Не зависит от вёрстки темы: og:-метатеги + классификация ссылок по URL.
+
+SEGMENT_KINDS = {
+    "actress": "actress", "actresses": "actress", "star": "actress",
+    "pornstar": "actress", "idol": "actress", "cast": "actress",
+    "studio": "studio", "studios": "studio", "maker": "studio", "makers": "studio",
+    "label": "label", "labels": "label",
+    "director": "director", "directors": "director",
+    "category": "category", "genre": "category", "genres": "category",
+    "tag": "tag", "tags": "tag",
+}
+TAX_LINK_RE = re.compile(r"/([a-z-]+)/([^/?#]+)/?(?:[?#].*)?$")
+POST_ID_RE = re.compile(r"/(\d{2,})/")
+SITE_SUFFIX_RE = re.compile(r"\s*[|\-–—]\s*jav\W*guru.*$", re.I)
+
+
+def parse_html_page(url: str, html_text: str) -> dict | None:
+    tree = HTMLParser(html_text)
+
+    def meta(sel):
+        node = tree.css_first(sel)
+        return (node.attributes.get("content") or "").strip() or None if node else None
+
+    title = meta('meta[property="og:title"]')
+    if not title:
+        node = tree.css_first("h1") or tree.css_first("title")
+        title = node.text(strip=True) if node else None
+    if title:
+        title = normalize.clean_text(SITE_SUFFIX_RE.sub("", title))
+
+    m = POST_ID_RE.search(url)
+    date = meta('meta[property="article:published_time"]')
+    entities, seen = [], set()
+    for a in tree.css("a[href]"):
+        href = (a.attributes.get("href") or "").split("#")[0]
+        if not href.startswith(config.BASE_URL):
+            continue
+        mm = TAX_LINK_RE.search(href[len(config.BASE_URL):])
+        if not mm:
+            continue
+        kind = SEGMENT_KINDS.get(mm.group(1))
+        name = normalize.clean_text(a.text(strip=True))
+        if not kind or not name or len(name) > 80:
+            continue
+        key = (kind, name.lower())
+        if key not in seen:
+            seen.add(key)
+            entities.append({"kind": kind, "name": name, "url": href})
+
+    return {
+        "source_post_id": int(m.group(1)) if m else None,
+        "source_url": url,
+        "dvd_code": normalize.extract_dvd_code(title),
+        "title": title,
+        "release_date": (date or "")[:10] or None,
+        "description": meta('meta[property="og:description"]')
+        or meta('meta[name="description"]'),
+        "poster_url": meta('meta[property="og:image"]'),
+        "entities": entities,
+    }
+
+
+def parse_raw_pages(conn) -> int:
+    """Прогоняет скачанные HTML-страницы, наполняет movies/entities."""
+    count = 0
+    for row in conn.execute("SELECT url, html FROM raw_pages WHERE http_status = 200"):
+        try:
+            html_text = gzip.decompress(row["html"]).decode("utf-8", errors="replace")
+            d = parse_html_page(row["url"], html_text)
+        except Exception as exc:
+            conn.execute(
+                "INSERT INTO parse_errors (source, reason) VALUES (?, ?)",
+                (row["url"], f"html: {exc}"),
+            )
+            continue
+        if not d["source_post_id"] or not d["title"]:
+            conn.execute(
+                "INSERT INTO parse_errors (source, reason) VALUES (?, ?)",
+                (row["url"], "html: нет id или заголовка"),
+            )
+            continue
+        cur = conn.execute(
+            """INSERT INTO movies (source_post_id, dvd_code, title, release_date,
+                                   description, poster_url, source_url)
+               VALUES (:source_post_id, :dvd_code, :title, :release_date,
+                       :description, :poster_url, :source_url)
+               ON CONFLICT (source_post_id) DO UPDATE SET
+                   dvd_code=COALESCE(excluded.dvd_code, dvd_code),
+                   title=COALESCE(excluded.title, title),
+                   release_date=COALESCE(excluded.release_date, release_date),
+                   description=COALESCE(excluded.description, description),
+                   poster_url=COALESCE(excluded.poster_url, poster_url),
+                   parsed_at=datetime('now')
+               RETURNING id""",
+            {k: d[k] for k in ("source_post_id", "dvd_code", "title", "release_date",
+                               "description", "poster_url", "source_url")},
+        )
+        movie_id = cur.fetchone()["id"]
+        for ent in d["entities"]:
+            ecur = conn.execute(
+                "INSERT INTO entities (kind, name, source_url) VALUES (?, ?, ?) "
+                "ON CONFLICT (kind, name) DO UPDATE SET source_url=excluded.source_url "
+                "RETURNING id",
+                (ent["kind"], ent["name"], ent["url"]),
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO movie_entities (movie_id, entity_id) VALUES (?, ?)",
+                (movie_id, ecur.fetchone()["id"]),
+            )
+        count += 1
+        if count % 500 == 0:
+            conn.commit()
+            print(f"  разобрано HTML-страниц: {count}")
+    conn.commit()
+    return count
 
 
 def movie_from_wp_post(post: dict) -> dict:

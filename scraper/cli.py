@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import config, db, discover, fetch, http, parse, wp
+from . import config, db, diag, discover, fetch, http, parse, wp
 
 
 def cmd_probe(_args):
@@ -32,8 +32,9 @@ def cmd_sync(args):
 
 def cmd_parse(_args):
     conn = db.connect()
-    n = parse.parse_wp_posts(conn)
-    print(f"Фильмов разобрано: {n}")
+    n_api = parse.parse_wp_posts(conn)
+    n_html = parse.parse_raw_pages(conn)
+    print(f"Разобрано: из API {n_api}, из HTML {n_html}")
 
 
 def cmd_update(args):
@@ -43,6 +44,11 @@ def cmd_update(args):
     wp.sync_taxonomies(conn, session)
     if wp.sync_posts(conn, session, full=args.full):
         parse.parse_wp_posts(conn)
+    parse.parse_raw_pages(conn)
+
+
+def cmd_diag(_args):
+    diag.diag()
 
 
 def cmd_discover(_args):
@@ -73,6 +79,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("probe", help="проверить доступность wp-json и sitemap")
+    sub.add_parser("diag", help="диагностика: коды ответов сайта по ключевым URL")
     sp = sub.add_parser("sync", help="забрать посты и таксономии через WP REST API")
     sp.add_argument("--full", action="store_true", help="полный, а не инкрементальный")
     sub.add_parser("parse", help="wp_posts -> movies/entities")
@@ -87,7 +94,7 @@ def main(argv=None):
     handler = {
         "probe": cmd_probe, "sync": cmd_sync, "parse": cmd_parse,
         "update": cmd_update, "discover": cmd_discover, "fetch": cmd_fetch,
-        "stats": cmd_stats,
+        "stats": cmd_stats, "diag": cmd_diag,
     }[args.cmd]
     handler(args)
 
