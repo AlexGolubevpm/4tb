@@ -1,43 +1,54 @@
 #!/usr/bin/env bash
-# Первичная настройка сервера (Hetzner, Ubuntu 22.04/24.04). Запускать от root:
-#   ssh root@SERVER_IP 'bash -s -- "PUBKEY"' < deploy/setup-server.sh
-# где PUBKEY — содержимое публичного ключа CI (deploy_key.pub) в кавычках.
+# Первичная настройка сервера (Hetzner, Ubuntu 22.04/24.04). Запускать от root.
+# Рассчитан на запуск из браузерной консоли Hetzner одной вставкой:
+#
+#   GH_TOKEN="ВАШ_ТОКЕН"
+#   curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+#     "https://api.github.com/repos/AlexGolubevpm/4tb/contents/deploy/setup-server.sh?ref=claude/web-scrape-metadata-kb-xzefdb" \
+#     | bash -s -- "$GH_TOKEN"
+#
+# GH_TOKEN — fine-grained PAT c доступом только к этому репозиторию, Contents: Read-only.
 set -euo pipefail
 
-CI_PUBKEY="${1:-}"
+GH_TOKEN="${1:-}"
+REPO="${2:-AlexGolubevpm/4tb}"
+BRANCH="${3:-claude/web-scrape-metadata-kb-xzefdb}"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get -y upgrade
-apt-get install -y python3 python3-venv python3-pip git rsync sqlite3 ufw
+apt-get install -y python3 python3-venv python3-pip git rsync sqlite3 ufw curl
 
-# Отдельный непривилегированный пользователь для приложения и деплоя.
+# Непривилегированный пользователь для приложения.
 if ! id -u deploy >/dev/null 2>&1; then
     useradd -m -s /bin/bash deploy
 fi
-mkdir -p /opt/jav-kb/app /opt/jav-kb/data
+mkdir -p /opt/jav-kb/data
 chown -R deploy:deploy /opt/jav-kb
 
-# Lingering: systemd --user юниты (таймер парсера) работают без активной сессии.
+# Lingering: systemd --user юниты (таймеры) живут без активной сессии.
 loginctl enable-linger deploy
+sleep 3  # дать user-менеджеру systemd подняться
 
-# SSH-ключ CI для деплоя.
-if [ -n "$CI_PUBKEY" ]; then
-    install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
-    touch /home/deploy/.ssh/authorized_keys
-    grep -qF "$CI_PUBKEY" /home/deploy/.ssh/authorized_keys \
-        || echo "$CI_PUBKEY" >> /home/deploy/.ssh/authorized_keys
-    chmod 600 /home/deploy/.ssh/authorized_keys
-    chown deploy:deploy /home/deploy/.ssh/authorized_keys
-    echo "CI-ключ добавлен для пользователя deploy."
+# Клон репозитория (pull-based CD: сервер сам обновляется из GitHub).
+if [ -n "$GH_TOKEN" ]; then
+    CLONE_URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
 else
-    echo "ВНИМАНИЕ: публичный ключ CI не передан — добавьте его в"
-    echo "/home/deploy/.ssh/authorized_keys вручную."
+    CLONE_URL="https://github.com/${REPO}.git"
+fi
+if [ ! -d /opt/jav-kb/app/.git ]; then
+    sudo -u deploy git clone --branch "$BRANCH" "$CLONE_URL" /opt/jav-kb/app
+else
+    echo "/opt/jav-kb/app уже существует — клон пропущен."
 fi
 
 # Firewall: только SSH.
 ufw allow OpenSSH
 ufw --force enable
 
+# Установка venv, зависимостей и systemd-таймеров (авто-обновление + ежедневный sync).
+sudo -u deploy bash /opt/jav-kb/app/deploy/autodeploy.sh --install
+
 echo
-echo "Готово. Дальше: добавьте секреты в GitHub и запушьте — CI задеплоит код."
+echo "Готово. Сервер будет сам подтягивать код из GitHub каждые 5 минут."
+echo "Первый запуск парсера:  sudo -u deploy -i  затем см. docs/SERVER_SETUP.md шаг 4."

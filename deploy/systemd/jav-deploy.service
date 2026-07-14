@@ -1,0 +1,7 @@
+[Unit]
+Description=JAV KB: pull-based auto-deploy from GitHub
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/jav-kb/app
+ExecStart=/usr/bin/bash /opt/jav-kb/app/deploy/autodeploy.sh
