@@ -66,23 +66,23 @@ curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.gith
 
 ## Шаг 4. Первый запуск парсера (в той же консоли, один раз)
 
-```bash
-sudo -u deploy -i
-cd /opt/jav-kb/app && export JAV_DB_PATH=/opt/jav-kb/data/jav.db
+Bootstrap ставит короткую команду `jav` (работает и от root — сама
+переключается на пользователя deploy):
 
+```bash
 # 1. Разведка: что доступно — REST API или только sitemap
-/opt/jav-kb/venv/bin/python -m scraper probe
+jav probe
 
 # 2а. Если API открыт (лучший случай): полный sync (~10-20 мин) + разбор
-/opt/jav-kb/venv/bin/python -m scraper sync --full
-/opt/jav-kb/venv/bin/python -m scraper parse
+jav sync --full
+jav parse
 
 # 2б. Если API закрыт: fallback через sitemap + HTML (выкачка ~сутки)
-/opt/jav-kb/venv/bin/python -m scraper discover
-/opt/jav-kb/venv/bin/python -m scraper fetch          # можно прерывать/продолжать
+jav discover
+jav fetch          # можно прерывать/продолжать
 
 # 3. Итоги (в т.ч. реальные имена таксономий сайта)
-/opt/jav-kb/venv/bin/python -m scraper stats
+jav stats
 ```
 
 После первого `stats` посмотрите список таксономий. Если актрисы/студии на

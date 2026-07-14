@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Обёртка для запуска парсера: `jav probe`, `jav sync --full`, `jav stats` ...
+# Симлинкается в /usr/local/bin/jav скриптом setup-server.sh.
+set -euo pipefail
+
+export JAV_DB_PATH="${JAV_DB_PATH:-/opt/jav-kb/data/jav.db}"
+
+# Всегда работаем от пользователя deploy, чтобы файлы БД не стали root-овыми.
+if [ "$(id -u)" = "0" ]; then
+    exec sudo -u deploy env JAV_DB_PATH="$JAV_DB_PATH" "$0" "$@"
+fi
+
+cd /opt/jav-kb/app
+exec /opt/jav-kb/venv/bin/python -m scraper "$@"

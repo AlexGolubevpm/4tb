@@ -49,6 +49,10 @@ ufw --force enable
 # Установка venv, зависимостей и systemd-таймеров (авто-обновление + ежедневный sync).
 sudo -u deploy bash /opt/jav-kb/app/deploy/autodeploy.sh --install
 
+# Короткая команда управления парсером: jav probe / jav sync --full / jav stats
+chmod +x /opt/jav-kb/app/bin/jav
+ln -sf /opt/jav-kb/app/bin/jav /usr/local/bin/jav
+
 echo
 echo "Готово. Сервер будет сам подтягивать код из GitHub каждые 5 минут."
-echo "Первый запуск парсера:  sudo -u deploy -i  затем см. docs/SERVER_SETUP.md шаг 4."
+echo "Первый запуск парсера:  jav probe   (затем jav sync --full и jav parse)"
