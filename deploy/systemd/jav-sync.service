@@ -1,0 +1,8 @@
+[Unit]
+Description=JAV KB: incremental sync + parse
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/jav-kb/app
+Environment=JAV_DB_PATH=/opt/jav-kb/data/jav.db
+ExecStart=/opt/jav-kb/venv/bin/python -m scraper update
