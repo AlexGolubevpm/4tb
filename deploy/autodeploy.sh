@@ -31,5 +31,7 @@ cp deploy/systemd/*.service deploy/systemd/*.timer ~/.config/systemd/user/
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 systemctl --user daemon-reload
 systemctl --user enable --now jav-sync.timer jav-deploy.timer
+systemctl --user enable jav-ui.service
+systemctl --user restart jav-ui.service
 
 echo "Задеплоен коммит $(git rev-parse --short HEAD) (ветка $BRANCH)"

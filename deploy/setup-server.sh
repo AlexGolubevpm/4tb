@@ -42,8 +42,9 @@ else
     echo "/opt/jav-kb/app уже существует — клон пропущен."
 fi
 
-# Firewall: только SSH.
+# Firewall: SSH + веб-панель.
 ufw allow OpenSSH
+ufw allow 8080/tcp
 ufw --force enable
 
 # Установка venv, зависимостей и systemd-таймеров (авто-обновление + ежедневный sync).
@@ -55,4 +56,9 @@ ln -sf /opt/jav-kb/app/bin/jav /usr/local/bin/jav
 
 echo
 echo "Готово. Сервер будет сам подтягивать код из GitHub каждые 5 минут."
-echo "Первый запуск парсера:  jav probe   (затем jav sync --full и jav parse)"
+echo
+IP="$(hostname -I | awk '{print $1}')"
+sleep 2
+echo "Веб-панель:  http://${IP}:8080"
+echo "Логин: jav   Пароль:"
+cat /opt/jav-kb/data/ui-password 2>/dev/null || echo "(появится после первого старта панели: cat /opt/jav-kb/data/ui-password)"

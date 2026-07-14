@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JAV Knowledge Base</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🗄️</text></svg>">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #141413;
+  --surface-1: #1a1a19;
+  --surface-2: #222221;
+  --border: #32322f;
+  --text-primary: #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted: #8a897f;
+  --accent: #3987e5;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --radius: 10px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text-primary);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.wrap { max-width: 1200px; margin: 0 auto; padding: 20px 16px 60px; }
+
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+header h1 { font-size: 19px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+header .sub { color: var(--text-muted); font-size: 13px; }
+.spacer { flex: 1; }
+
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px;
+  border-radius: 999px; font-size: 13px; font-weight: 550; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-secondary); }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+.pill.run .dot { background: var(--accent); animation: blink 1.2s ease-in-out infinite; }
+.pill.run { color: var(--text-primary); border-color: #2a5794; }
+@keyframes blink { 50% { opacity: .35; } }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+.tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .k { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+.tile.warn .v { color: var(--warning); }
+.tile.crit .v { color: var(--critical); }
+
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 20px; }
+.card h2 { margin: 0 0 12px; font-size: 14px; font-weight: 650; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: .6px; }
+
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 550; cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: #4a4a45; background: #29292745; background: #2a2a28; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { background: #2a78d6; }
+button.danger { color: #ff9b9b; border-color: #6e3030; }
+button.danger:hover:not(:disabled) { background: #3a1f1f; border-color: var(--critical); }
+button.ghost { background: transparent; }
+
+.jobline { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.jobline[hidden] { display: none; }
+.jobline .name { font-weight: 650; }
+.jobline .time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+pre.log {
+  background: #0f0f0e; border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; margin: 12px 0 0; max-height: 300px; overflow: auto;
+  font-family: var(--mono); font-size: 12px; line-height: 1.55; color: var(--text-secondary);
+  white-space: pre-wrap; word-break: break-word;
+}
+pre.log:empty { display: none; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; color: var(--text-muted); font-weight: 550; font-size: 12px;
+  text-transform: uppercase; letter-spacing: .5px; padding: 8px 10px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--surface-1); }
+td { padding: 9px 10px; border-bottom: 1px solid #26262425; border-bottom: 1px solid #262624; vertical-align: top; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: #20201e; }
+.tablebox { overflow: auto; max-height: 68vh; border: 1px solid var(--border); border-radius: 8px; }
+.code { font-family: var(--mono); font-weight: 650; color: var(--accent); white-space: nowrap; }
+.dim { color: var(--text-muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+.chip { display: inline-block; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 1px 9px; margin: 1px 3px 1px 0; font-size: 12px; color: var(--text-secondary);
+  cursor: pointer; white-space: nowrap; }
+.chip:hover { border-color: var(--accent); color: var(--text-primary); }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 550; }
+.status.done { color: var(--good); }
+.status.error, .status.aborted { color: var(--critical); }
+.status.killed { color: var(--warning); }
+.status.running { color: var(--accent); }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+.tabs button { border-radius: 8px 8px 0 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--accent); }
+
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+input[type=search] {
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary);
+  border-radius: 8px; padding: 8px 12px; font: inherit; min-width: 240px;
+}
+input[type=search]:focus { outline: none; border-color: var(--accent); }
+.pager { display: flex; gap: 6px; align-items: center; color: var(--text-muted); font-size: 13px; }
+
+.filterchip { background: #1d2c42; border: 1px solid #2a5794; color: var(--text-primary);
+  border-radius: 999px; padding: 4px 12px; font-size: 13px; display: inline-flex; gap: 8px; align-items: center; }
+.filterchip b { cursor: pointer; color: var(--text-muted); }
+.filterchip b:hover { color: #fff; }
+
+.empty { color: var(--text-muted); text-align: center; padding: 40px 10px; }
+
+dialog {
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 12px; max-width: 720px; width: calc(100% - 40px); padding: 0;
+}
+dialog::backdrop { background: rgba(0,0,0,.6); }
+.modal-head { display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); gap: 12px; }
+.modal-head h3 { margin: 0; font-size: 17px; }
+.modal-body { padding: 16px 20px 20px; max-height: 70vh; overflow: auto; }
+.modal-body img { max-width: 240px; border-radius: 8px; float: right; margin: 0 0 12px 16px; }
+.kv { margin: 0 0 10px; }
+.kv .k { color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+a { color: var(--accent); }
+.history td { padding: 6px 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>JAV Knowledge Base</h1>
+    <span class="sub" id="baseUrl"></span>
+    <span class="spacer"></span>
+    <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">Загрузка…</span></span>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Управление парсингом</h2>
+    <div class="btns" id="jobButtons"></div>
+    <div class="jobline" id="jobline" hidden>
+      <span class="name" id="jobName"></span>
+      <span class="time" id="jobTime"></span>
+      <button class="danger" id="stopBtn">⏹ Остановить</button>
+    </div>
+    <pre class="log" id="log"></pre>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;color:var(--text-muted)">История задач</summary>
+      <div class="tablebox" style="max-height:260px;margin-top:10px">
+        <table class="history"><thead><tr>
+          <th>#</th><th>Задача</th><th>Статус</th><th>Начало</th><th>Конец</th><th></th>
+        </tr></thead><tbody id="historyBody"></tbody></table>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="tabs" id="tabs"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Поиск…">
+      <span id="entityFilter"></span>
+      <span class="spacer"></span>
+      <span class="pager">
+        <button class="ghost" id="prevPg">←</button>
+        <span id="pgInfo"></span>
+        <button class="ghost" id="nextPg">→</button>
+      </span>
+    </div>
+    <div class="tablebox"><table>
+      <thead id="thead"></thead><tbody id="tbody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<dialog id="modal">
+  <div class="modal-head">
+    <h3 id="mTitle"></h3><span class="spacer"></span>
+    <button class="ghost" onclick="modal.close()">✕</button>
+  </div>
+  <div class="modal-body" id="mBody"></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api = async (path, opts) => {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
+  return r.json();
+};
+
+/* ---------- задачи ---------- */
+const JOBS = [
+  {cmd:'probe',      label:'Разведка',          hint:'проверить доступность API и sitemap'},
+  {cmd:'sync_full',  label:'Полный сбор',       hint:'скачать все посты через API', primary:true, confirm:'Полный сбор всех постов может занять 10–60 минут. Запустить?'},
+  {cmd:'update',     label:'Обновить',          hint:'докачать только новое + разбор'},
+  {cmd:'parse',      label:'Разбор в базу',     hint:'пересобрать movies/entities из кэша'},
+  {cmd:'discover',   label:'Sitemap → очередь', hint:'fallback, если API закрыт'},
+  {cmd:'fetch',      label:'Скачать HTML',      hint:'fallback: выкачать очередь страниц'},
+];
+const JOB_LABELS = Object.fromEntries(JOBS.map(j => [j.cmd, j.label]));
+JOB_LABELS.sync = 'Sync'; JOB_LABELS.update_full = 'Полное обновление';
+const ST = {running:['⟳','running','выполняется'], done:['✓','done','готово'],
+            error:['✕','error','ошибка'], killed:['⚠','killed','остановлено'],
+            aborted:['⚠','aborted','прервано']};
+const stHtml = s => { const [i,c,t] = ST[s] || ['?','',s]; return `<span class="status ${c}">${i} ${t}</span>`; };
+
+$('jobButtons').innerHTML = JOBS.map(j =>
+  `<button data-cmd="${j.cmd}" class="${j.primary?'primary':''}" title="${j.hint}">${j.label}</button>`).join('');
+$('jobButtons').addEventListener('click', async e => {
+  const cmd = e.target.dataset?.cmd;
+  if (!cmd) return;
+  const j = JOBS.find(x => x.cmd === cmd);
+  if (j?.confirm && !confirm(j.confirm)) return;
+  try { const {id} = await api('/api/jobs/' + cmd, {method:'POST'}); watchJob(id); refresh(); }
+  catch (err) { alert(err.message === 'job already running' ? 'Уже выполняется другая задача' : err.message); }
+});
+$('stopBtn').onclick = async () => {
+  if (!confirm('Остановить текущую задачу? Прогресс сохранён в базе — её можно перезапустить.')) return;
+  await api('/api/jobs/current/stop', {method:'POST'}); refresh();
+};
+
+let logJobId = null, logOffset = 0, logTimer = null;
+function watchJob(id) {
+  if (logJobId !== id) { logJobId = id; logOffset = 0; $('log').textContent = ''; }
+  clearTimeout(logTimer);
+  pollLog();
+}
+async function pollLog() {
+  if (logJobId == null) return;
+  try {
+    const d = await api(`/api/jobs/${logJobId}/log?offset=${logOffset}`);
+    if (d.text) {
+      logOffset = d.offset;
+      const el = $('log');
+      const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      el.textContent = (el.textContent + d.text).split('\n').slice(-400).join('\n');
+      if (stick) el.scrollTop = el.scrollHeight;
+    }
+    if (d.status === 'running') logTimer = setTimeout(pollLog, 1500);
+    else refresh();
+  } catch { logTimer = setTimeout(pollLog, 4000); }
+}
+
+/* ---------- обзор ---------- */
+const TILES = [
+  ['dvds','DVD'], ['posts','Постов на сайте'], ['actress','Актрис'], ['studio','Студий'],
+  ['label','Лейблов'], ['tag','Тегов'], ['queue_pending','В очереди'], ['parse_errors','Ошибок'],
+];
+let elapsedTimer = null;
+async function refresh() {
+  let d;
+  try { d = await api('/api/overview'); } catch { return; }
+  $('baseUrl').textContent = d.base_url;
+  const c = d.counts, q = d.queue;
+  c.queue_pending = q.pending;
+  $('tiles').innerHTML = TILES.map(([k, label]) => {
+    const cls = k === 'parse_errors' && c[k] > 0 ? 'crit' : (k === 'queue_pending' && c[k] > 0 ? 'warn' : '');
+    return `<div class="tile ${cls}"><div class="v">${(c[k] || 0).toLocaleString('ru')}</div><div class="k">${label}</div></div>`;
+  }).join('');
+
+  const pill = $('statusPill');
+  clearInterval(elapsedTimer);
+  if (d.job) {
+    pill.className = 'pill run';
+    $('statusText').textContent = 'Выполняется: ' + (JOB_LABELS[d.job.command] || d.job.command);
+    $('jobline').hidden = false;
+    $('jobName').textContent = JOB_LABELS[d.job.command] || d.job.command;
+    const started = new Date(d.job.started_at + 'Z');
+    const tick = () => {
+      const s = Math.max(0, (Date.now() - started) / 1000 | 0);
+      $('jobTime').textContent = `${(s/60)|0} мин ${s%60} c`;
+    };
+    tick(); elapsedTimer = setInterval(tick, 1000);
+    watchJob(d.job.id);
+  } else {
+    pill.className = 'pill';
+    $('statusText').textContent = d.last_job
+      ? `Простой · последняя: ${JOB_LABELS[d.last_job.command] || d.last_job.command} ${ST[d.last_job.status]?.[0] || ''}`
+      : 'Простой';
+    $('jobline').hidden = true;
+    if (d.last_job && logJobId === null) watchJob(d.last_job.id);
+  }
+  loadHistory();
+}
+async function loadHistory() {
+  const rows = await api('/api/jobs');
+  $('historyBody').innerHTML = rows.map(r => `<tr>
+    <td class="dim num">${r.id}</td>
+    <td>${esc(JOB_LABELS[r.command] || r.command)}</td>
+    <td>${stHtml(r.status)}</td>
+    <td class="dim">${fmtDt(r.started_at)}</td>
+    <td class="dim">${fmtDt(r.finished_at)}</td>
+    <td><button class="ghost" data-rerun="${r.command}" title="Запустить снова">↻</button></td>
+  </tr>`).join('') || '<tr><td colspan="6" class="empty">Задачи ещё не запускались</td></tr>';
+}
+$('historyBody').addEventListener('click', async e => {
+  const cmd = e.target.dataset?.rerun;
+  if (!cmd) return;
+  try { const {id} = await api('/api/jobs/' + cmd, {method:'POST'}); watchJob(id); refresh(); }
+  catch (err) { alert('Уже выполняется другая задача'); }
+});
+const fmtDt = s => s ? new Date(s + 'Z').toLocaleString('ru', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+
+/* ---------- вкладки и таблицы ---------- */
+const TABS = [
+  {id:'dvds',     label:'DVD'},
+  {id:'actress',  label:'Актрисы'},
+  {id:'studio',   label:'Студии'},
+  {id:'label',    label:'Лейблы'},
+  {id:'tag',      label:'Теги'},
+  {id:'errors',   label:'Ошибки'},
+];
+let tab = 'dvds', page = 1, query = '', entityFilter = null, searchTimer = null;
+$('tabs').innerHTML = TABS.map(t => `<button data-tab="${t.id}">${t.label}</button>`).join('');
+$('tabs').addEventListener('click', e => {
+  const t = e.target.dataset?.tab;
+  if (t) { tab = t; page = 1; query = ''; $('search').value = ''; if (t !== 'dvds') setEntityFilter(null, ''); loadTable(); }
+});
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { query = $('search').value.trim(); page = 1; loadTable(); }, 350);
+});
+$('prevPg').onclick = () => { if (page > 1) { page--; loadTable(); } };
+$('nextPg').onclick = () => { page++; loadTable(); };
+
+function setEntityFilter(id, name) {
+  entityFilter = id;
+  $('entityFilter').innerHTML = id
+    ? `<span class="filterchip">${esc(name)} <b onclick="setEntityFilter(null,'');loadTable()">✕</b></span>` : '';
+}
+window.setEntityFilter = setEntityFilter;
+
+async function loadTable() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const thead = $('thead'), tbody = $('tbody');
+  tbody.innerHTML = '<tr><td class="empty" colspan="9">Загрузка…</td></tr>';
+
+  if (tab === 'errors') {
+    $('pgInfo').textContent = '';
+    const d = await api('/api/errors');
+    thead.innerHTML = '<tr><th>Тип</th><th>Источник</th><th>Причина</th><th>Когда</th></tr>';
+    const rows = [
+      ...d.parse.map(r => ['разбор', r.source, r.reason, r.created_at]),
+      ...d.crawl.map(r => ['загрузка', r.url, r.last_error, r.updated_at]),
+    ];
+    tbody.innerHTML = rows.map(([t, s, r, at]) =>
+      `<tr><td>${t}</td><td class="dim" style="word-break:break-all">${esc(s)}</td><td>${esc(r)}</td><td class="dim">${fmtDt(at)}</td></tr>`
+    ).join('') || '<tr><td colspan="4" class="empty">Ошибок нет 🎉</td></tr>';
+    return;
+  }
+
+  if (tab === 'dvds') {
+    const p = new URLSearchParams({q: query, page, per: 50});
+    if (entityFilter) p.set('entity', entityFilter);
+    const d = await api('/api/dvds?' + p);
+    pgInfo(d);
+    thead.innerHTML = '<tr><th>Код DVD</th><th>Название</th><th>Дата</th><th>Актрисы</th><th>Студия</th><th>Лейбл</th><th class="num">Верс.</th></tr>';
+    tbody.innerHTML = d.items.map(m => `<tr class="click" data-code="${esc(m.dvd_code)}">
+      <td class="code">${esc(m.dvd_code)}</td>
+      <td>${esc(m.title)}</td>
+      <td class="dim" style="white-space:nowrap">${m.release_date || '—'}</td>
+      <td>${chips(m.entities.actress)}</td>
+      <td>${chips(m.entities.studio)}</td>
+      <td>${chips(m.entities.label)}</td>
+      <td class="num dim">${m.versions}</td>
+    </tr>`).join('') || `<tr><td colspan="7" class="empty">${query || entityFilter ? 'Ничего не найдено' : 'База пуста — запустите «Разведку», затем «Полный сбор»'}</td></tr>`;
+    return;
+  }
+
+  // сущности: актрисы / студии / лейблы / теги
+  const d = await api('/api/entities?' + new URLSearchParams({kind: tab, q: query, page, per: 50}));
+  pgInfo(d);
+  thead.innerHTML = '<tr><th>Имя</th><th class="num">Фильмов (DVD)</th><th></th></tr>';
+  tbody.innerHTML = d.items.map(e => `<tr>
+    <td>${esc(e.name)}</td>
+    <td class="num">${e.films.toLocaleString('ru')}</td>
+    <td><button class="ghost" data-eid="${e.id}" data-ename="${esc(e.name)}">показать DVD →</button></td>
+  </tr>`).join('') || '<tr><td colspan="3" class="empty">Пока пусто</td></tr>';
+}
+const chips = list => (list || []).map(e =>
+  `<span class="chip" data-eid="${e.id}" data-ename="${esc(e.name)}">${esc(e.name)}</span>`).join('') || '<span class="dim">—</span>';
+function pgInfo(d) {
+  const pages = Math.max(1, Math.ceil(d.total / d.per));
+  if (page > pages) { page = pages; }
+  $('pgInfo').textContent = `${d.total.toLocaleString('ru')} · стр. ${d.page}/${pages}`;
+  $('prevPg').disabled = d.page <= 1;
+  $('nextPg').disabled = d.page >= pages;
+}
+
+$('tbody').addEventListener('click', e => {
+  const chip = e.target.closest('[data-eid]');
+  if (chip) {
+    setEntityFilter(+chip.dataset.eid, chip.dataset.ename);
+    tab = 'dvds'; page = 1; query = ''; $('search').value = '';
+    loadTable();
+    return;
+  }
+  const row = e.target.closest('tr[data-code]');
+  if (row) openDvd(row.dataset.code);
+});
+
+/* ---------- карточка DVD ---------- */
+const modal = $('modal');
+async function openDvd(code) {
+  const d = await api('/api/dvds/' + encodeURIComponent(code));
+  const v = d.versions[0];
+  $('mTitle').innerHTML = `<span class="code">${esc(code)}</span>`;
+  const kindNames = {actress:'Актрисы', studio:'Студия', label:'Лейбл', director:'Режиссёр', category:'Категории', tag:'Теги'};
+  $('mBody').innerHTML = `
+    ${v.poster_url ? `<img src="${esc(v.poster_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+    <div class="kv"><div class="k">Название</div>${esc(v.title)}</div>
+    <div class="kv"><div class="k">Дата</div>${v.release_date || '—'}</div>
+    ${v.description ? `<div class="kv"><div class="k">Описание</div><span class="dim">${esc(v.description)}</span></div>` : ''}
+    ${Object.entries(d.entities).map(([k, list]) => `
+      <div class="kv"><div class="k">${kindNames[k] || k}</div>${
+        list.map(e => `<span class="chip" data-eid="${e.id}" data-ename="${esc(e.name)}">${esc(e.name)}</span>`).join('')
+      }</div>`).join('')}
+    <div class="kv"><div class="k">Версии на сайте (${d.versions.length})</div>${
+      d.versions.map(x => `<div><a href="${esc(x.source_url)}" target="_blank" rel="noreferrer">${esc(x.title)}</a></div>`).join('')
+    }</div>`;
+  modal.showModal();
+}
+$('mBody').addEventListener('click', e => {
+  const chip = e.target.closest('[data-eid]');
+  if (chip) {
+    modal.close();
+    setEntityFilter(+chip.dataset.eid, chip.dataset.ename);
+    tab = 'dvds'; page = 1; loadTable();
+  }
+});
+
+/* ---------- старт ---------- */
+refresh();
+loadTable();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>

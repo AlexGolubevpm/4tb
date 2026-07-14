@@ -81,6 +81,18 @@ CREATE TABLE IF NOT EXISTS parse_errors (
     reason TEXT,
     created_at TEXT DEFAULT (datetime('now'))
 );
+
+-- Задачи, запущенные из веб-интерфейса (история переживает перезапуски).
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY,
+    command TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running',  -- running|done|error|killed|aborted
+    pid INTEGER,
+    log_path TEXT,
+    exit_code INTEGER,
+    started_at TEXT DEFAULT (datetime('now')),
+    finished_at TEXT
+);
 """
 
 
@@ -90,6 +102,7 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=10000")
     conn.executescript(SCHEMA)
     return conn
 

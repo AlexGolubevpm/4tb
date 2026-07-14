@@ -1,0 +1,12 @@
+[Unit]
+Description=JAV KB: web control panel
+
+[Service]
+WorkingDirectory=/opt/jav-kb/app
+Environment=JAV_DB_PATH=/opt/jav-kb/data/jav.db
+ExecStart=/opt/jav-kb/venv/bin/uvicorn webui.app:app --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
