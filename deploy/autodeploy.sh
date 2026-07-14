@@ -13,8 +13,14 @@ git fetch --quiet origin "$BRANCH"
 LOCAL="$(git rev-parse HEAD)"
 REMOTE="$(git rev-parse "origin/$BRANCH")"
 
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+
 if [ "$LOCAL" = "$REMOTE" ] && [ "${1:-}" != "--install" ]; then
-    exit 0  # изменений нет
+    # Новых коммитов нет, но убеждаемся, что панель жива (self-heal).
+    if systemctl --user is-active --quiet jav-ui.service; then
+        exit 0
+    fi
+    echo "jav-ui.service не запущен — восстанавливаю"
 fi
 
 git reset --hard --quiet "origin/$BRANCH"
@@ -28,7 +34,6 @@ fi
 mkdir -p ~/.config/systemd/user
 cp deploy/systemd/*.service deploy/systemd/*.timer ~/.config/systemd/user/
 
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 systemctl --user daemon-reload
 systemctl --user enable --now jav-sync.timer jav-deploy.timer
 systemctl --user enable jav-ui.service
